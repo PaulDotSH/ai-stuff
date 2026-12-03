@@ -29,6 +29,23 @@ production). Note anything an agent must know before touching code.>
 
 Run the relevant checks before declaring work done.
 
+## JavaScript dependencies
+
+- Use pnpm for every JS/TS project: `pnpm install`, `pnpm add`, `pnpm exec`. Never
+  `npm install`/`npm ci` or yarn; `npm run` and `npx` are fine on a pnpm install.
+  The maintainer's machines share one global pnpm store (`virtualStoreType: global`),
+  so each project's `node_modules` is only links; an npm install duplicates every
+  package again.
+- Commit `pnpm-lock.yaml`; never add a `package-lock.json`. Convert an existing one
+  with `pnpm import`, then delete it and the npm-built `node_modules`.
+- pnpm refuses unapproved dependency build scripts (`ERR_PNPM_IGNORED_BUILDS`).
+  Approve the ones that are needed in `pnpm-workspace.yaml`, e.g.
+  `allowBuilds: { esbuild: true }`.
+- A library that uses a package it does not declare (it worked under npm only
+  because npm hoisted it) shows up as missing modules or implicit `any` from its
+  types. Fix it in `pnpm-workspace.yaml`: `addMissingPeerTypes: true` for `@types`
+  of peers such as React, `packageExtensions` for an undeclared dependency.
+
 ## Coding style and rules
 
 - Follow existing patterns and match the surrounding code.
