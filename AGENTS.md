@@ -96,6 +96,15 @@ Use `-DryRun` / `--dry-run` to preview. `-Force` / `--force` overwrites.
   design. Secrets still never go there; they stay next to the scripts on the
   host and are covered by `stack-backup.sh`.
 - Do not install skills into a harness from inside a skill; use the installer.
+- Self-hosted services (the mini PC or any other host): bind them to `127.0.0.1`
+  and publish them through the reverse proxy, with an auth gate when private.
+  A port on `0.0.0.0`, `*` or `[::]` is reachable on every address the host
+  has, including a public IPv6 address with no NAT in front, so it counts as
+  public: it needs its own login, and inbound IPv6 must be blocked or limited
+  on that host. On the mini PC, inbound IPv6 is blocked by
+  `ipv6-inbound-block.service`; keep it on (see `notes/minipc.md`, "Network
+  exposure"). After a deploy, check the listening address with `ss -ltnp` and
+  what answers without a login, over IPv4 and IPv6.
 - Prefer adding one well-scoped skill over many overlapping ones.
 - Test an install with `-DryRun` before changing a live harness directory.
 

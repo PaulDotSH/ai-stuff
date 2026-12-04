@@ -1,0 +1,15 @@
+[Unit]
+Description=Block new incoming IPv6 connections (own nft table; IPv4 untouched)
+Wants=network-pre.target
+Before=network-pre.target
+DefaultDependencies=no
+After=local-fs.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/nft -f /etc/minipc/ipv6-inbound-block.nft
+ExecStop=/usr/bin/nft delete table ip6 minipc_ipv6_block
+
+[Install]
+WantedBy=multi-user.target

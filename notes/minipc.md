@@ -33,6 +33,45 @@ This repo is public: no secrets, tokens or passwords here, only where things are
   by the `ai_agent_gate` snippet: plain `curl` is fine, AI crawler user agents need
   identification headers.
 
+## Network exposure (IPv4 and IPv6)
+
+The mini PC has a public IPv6 address (SLAAC on `wlp4s0`) as well as its LAN IPv4 one. Over
+IPv4 it sits behind the router's NAT, so a port only reaches the internet through Cloudflare and
+Caddy. Over IPv6 there is no NAT: a service listening on all interfaces is reachable from the
+internet on that address unless something blocks it. The router's IPv6 firewall is not known to
+block it.
+
+- **Inbound IPv6 is blocked** by `ipv6-inbound-block.service` (since 2026-12-04): its own nft table
+  `ip6 minipc_ipv6_block`, rules in `/etc/minipc/ipv6-inbound-block.nft`. It is stateless: it drops
+  incoming TCP connection attempts (SYN without ACK) and all incoming UDP except replies from DNS,
+  NTP and HTTPS/QUIC and DHCPv6 from the router, so outgoing IPv6 keeps working. Loopback, ICMPv6
+  and the Docker bridges are allowed; IPv4 is untouched. Off: `sudo systemctl stop ipv6-inbound-block`;
+  drop counters: `sudo nft list table ip6 minipc_ipv6_block`. To test a change without sudo, load it
+  in a private namespace: `unshare -rn nft -f <file>`. Source, installer and that test are in
+  `minipc/ipv6-block/` (install: copy the folder to `~/ipv6-block`, then `sudo bash ~/ipv6-block/install.sh`).
+- **Stateless on purpose**: the first version used `ct state` and failed to load because pacman had
+  updated `linux` without a reboot, and the running kernel could not load `nft_ct`. After a kernel
+  update, reboot before relying on any module that is not loaded yet (`uname -r` against
+  `ls /usr/lib/modules`).
+- **Why**: until then about 18 services listened on all interfaces with no host firewall. One of
+  them, New Songs on 0.0.0.0:3001, served the whole app with no login, skipping the Authelia gate
+  that `foarte.top/s/new-songs` has. Whether anyone reached it over IPv6 is not known: New Songs
+  does not log requests, and Caddy never sees direct connections.
+- **Rules for a new or changed service:**
+  1. Bind to `127.0.0.1` and publish it through Caddy, with `forward_auth` to Authelia when it is
+     private. For Docker, publish as `127.0.0.1:<port>:<port>`, never `<port>:<port>`.
+  2. Bind to all interfaces (`0.0.0.0`, `*`, `[::]`) only when LAN clients need the port directly,
+     and then the service needs its own login. Treat such a port as public on IPv6.
+  3. Never rely on the IPv6 block as the only protection, and never remove it while a service
+     without a login listens on all interfaces.
+  4. After deploying, check `ss -ltnp` for the new port and confirm what answers without a login.
+  5. When adding a firewall, open IPv6 only for what needs it (for example 443 from Cloudflare,
+     as `cf-origin-guard` does for IPv4 and IPv6), never the whole host.
+- Services that still listen on all interfaces (LAN only now): Jellyfin 8096, New Songs 3001,
+  slskd 5030, Seerr 5055, Bazarr 6767, Radarr 7878, Spoolman 7912, qBittorrent 8085, Trawl 8191,
+  Syncthing 8384, Sonarr 8989, Authelia 9091, Jackett 9117, Hermes 9119, Prowlarr 9696, the
+  dashboard 3000. New Songs, Spoolman, Trawl and the dashboard have no login of their own.
+
 ## Public web
 
 | Address | What | Runs as | Local port | Code / files |

@@ -1,0 +1,37 @@
+#!/usr/sbin/nft -f
+# Blocks every NEW incoming IPv6 connection to the mini PC (2026-12-04). IPv4 is not touched.
+# The box has a global IPv6 address and services listening on all interfaces; this keeps
+# them off the IPv6 internet.
+#
+# Stateless on purpose: it does not need connection tracking (nft_ct), so it loads even when
+# the running kernel is older than the installed modules (pacman updated linux, no reboot yet).
+#   TCP: drop connection attempts (SYN without ACK). Replies to connections the mini PC opens
+#        itself always carry ACK, so outgoing IPv6 keeps working.
+#   UDP: accept only replies from DNS, NTP and HTTPS/QUIC, and DHCPv6 from the router; drop the rest.
+#   ICMPv6 is accepted (neighbour discovery and router adverts; IPv6 stops working without them).
+#   Loopback and the Docker bridges are accepted.
+# Own table, like cf-origin-guard; Docker and the origin guard are left alone.
+# Off: sudo systemctl stop ipv6-inbound-block (deletes the table).
+
+destroy table ip6 minipc_ipv6_block
+
+table ip6 minipc_ipv6_block {
+	chain input {
+		type filter hook input priority filter - 20; policy accept;
+		iifname { "lo", "docker0", "br-*", "veth*" } accept
+		meta l4proto ipv6-icmp accept
+		tcp flags & (syn | ack) == syn counter drop comment "new inbound IPv6 TCP connection"
+		meta l4proto tcp accept
+		udp sport { 53, 123, 443 } accept
+		ip6 saddr fe80::/10 udp dport 546 accept
+		counter drop comment "other inbound IPv6"
+	}
+	chain forward {
+		type filter hook forward priority filter - 20; policy accept;
+		iifname { "docker0", "br-*", "veth*" } accept
+		meta l4proto ipv6-icmp accept
+		tcp flags & (syn | ack) == syn counter drop comment "new forwarded IPv6 TCP connection"
+		meta l4proto tcp accept
+		counter drop comment "other forwarded IPv6"
+	}
+}

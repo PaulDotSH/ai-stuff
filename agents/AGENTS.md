@@ -37,6 +37,11 @@ Run the relevant checks before declaring work done.
   that is already in use.
 - Prefer the standard library and existing dependencies over new ones.
 - Do not add comments unless asked.
+- Network services listen on `127.0.0.1` by default and are published
+  through a reverse proxy. Binding to `0.0.0.0`, `*` or `[::]` exposes the port
+  on every address of the host, including a public IPv6 address that no NAT
+  hides; do that only for a service with its own authentication, on a host that
+  blocks or limits inbound IPv6. Note the bind address in the deploy docs.
 - <Project-specific conventions>
 
 ## Testing and verification
