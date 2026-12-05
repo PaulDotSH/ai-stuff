@@ -186,6 +186,24 @@ if [[ "$DRY_RUN" -eq 1 ]]; then
   echo ""
 done
 
+# Share JS packages machine-wide: with pnpm's global virtual store every project's
+# node_modules is only links into one store (agents/AGENTS.md says to use pnpm).
+# Remotion's ~300 MB browser is shared separately by the remotion-motion-graphics
+# skill's remotion.config.ts, which keeps one copy in ~/.cache/remotion.
+if [[ "$SCOPE" == "global" ]]; then
+  if ! command -v pnpm >/dev/null 2>&1; then
+    echo "pnpm: not installed; after 'npm install -g pnpm', re-run this to share node_modules"
+  elif [[ "$(pnpm config get virtualStoreType 2>/dev/null)" == "global" ]]; then
+    echo "pnpm: shared global store already on"
+  elif [[ "$DRY_RUN" -eq 1 ]]; then
+    echo "pnpm: plan set virtualStoreType=global"
+  else
+    pnpm config set virtualStoreType global -g >/dev/null
+    echo "pnpm: set virtualStoreType=global (node_modules link into one shared store)"
+  fi
+  echo ""
+fi
+
 if [[ "$DRY_RUN" -eq 1 ]]; then
   echo "Dry run complete. No files were changed."
 else

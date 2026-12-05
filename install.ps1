@@ -186,5 +186,23 @@ if ($Scope -eq 'global') {
   Write-Host ""
 }
 
+# Share JS packages machine-wide: with pnpm's global virtual store every project's
+# node_modules is only links into one store (agents/AGENTS.md says to use pnpm).
+# Remotion's ~300 MB browser is shared separately by the remotion-motion-graphics
+# skill's remotion.config.ts, which keeps one copy in ~/.cache/remotion.
+if ($Scope -eq 'global') {
+  if (-not (Get-Command pnpm -ErrorAction SilentlyContinue)) {
+    Write-Host "pnpm: not installed; after 'npm install -g pnpm', re-run this to share node_modules"
+  } elseif ((pnpm config get virtualStoreType 2>$null) -eq 'global') {
+    Write-Host "pnpm: shared global store already on"
+  } elseif ($DryRun) {
+    Write-Host "pnpm: plan set virtualStoreType=global"
+  } else {
+    pnpm config set virtualStoreType global -g | Out-Null
+    Write-Host "pnpm: set virtualStoreType=global (node_modules link into one shared store)"
+  }
+  Write-Host ""
+}
+
 if ($DryRun) { Write-Host "Dry run complete. No files were changed." }
 else { Write-Host "Done." }

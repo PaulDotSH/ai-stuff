@@ -40,11 +40,32 @@ If editing an existing project: read `src/` fully first, find the theme (or crea
 and refactor violations of the rules above before adding features.
 
 ### Step 2 — Setup
+**Always use pnpm, never npm/yarn/npx.** pnpm hard-links every package from one
+global store, so each video project's packages cost a few MB instead of
+~300–800 MB. In an existing
+project that has a `package-lock.json` and no `pnpm-lock.yaml`, run `pnpm import`
+then `pnpm install`, and delete `package-lock.json`. If `pnpm` is missing:
+`npm install -g pnpm` (the only allowed npm command).
+
 New project:
 ```bash
-npm install remotion @remotion/cli react react-dom
+pnpm add remotion @remotion/cli react react-dom
 # optional: @remotion/transitions @remotion/motion-blur @remotion/google-fonts
 ```
+Run the CLI with `pnpm exec remotion ...` (not `npx`).
+
+**Share the browser: copy `assets/remotion.config.ts` from this skill into the project
+root (next to `package.json`) before the first render or studio run.** Remotion's
+Chrome Headless Shell is not an npm package: pnpm cannot share it, and Remotion downloads
+~300 MB of it into every project's `node_modules/.remotion`. The config points the CLI at
+one shared copy in `~/.cache/remotion/chrome-headless-shell/<version>/` (same layout as
+`node_modules/.remotion/chrome-headless-shell/`) and falls back to the normal download when
+there is none. On a machine with no shared copy yet, the first render downloads into the
+project as usual and the next run moves that copy to `~/.cache/remotion`. Check with
+`pnpm exec remotion compositions build --log=verbose`: the `executable =` line must show
+the shared path. `node_modules/.cache/webpack` (~300 MB) is per-project by nature; it only
+speeds up re-bundling and can be deleted once a video is finished.
+
 Copy `assets/theme.ts` from this skill into `src/theme.ts` and adjust the palette to
 the user's brand. Structure: `src/index.ts` (registerRoot) → `src/Root.tsx`
 (Composition, duration/fps/size) → `src/scenes/*.tsx` → `src/components/*.tsx`.
@@ -67,8 +88,8 @@ folder containing a full copy of `public/`, and on Windows these are often never
 cleaned up — a verify loop with large assets fills tens of GB. Instead bundle into
 one fixed project folder (add `build/` to `.gitignore`) and pass that folder:
 ```bash
-npx remotion bundle src/index.ts --out-dir build
-npx remotion render build <CompId> out/video.mp4 --codec h264 --crf 17
+pnpm exec remotion bundle src/index.ts --out-dir build
+pnpm exec remotion render build <CompId> out/video.mp4 --codec h264 --crf 17
 ```
 Re-run the `bundle` command after every code or `public/` change (it overwrites
 `build/`, so there's only ever one copy). Never pass `src/index.ts` to
@@ -81,7 +102,7 @@ find one and pass it explicitly:
 ```bash
 which chromium chromium-browser google-chrome 2>/dev/null
 ls /opt/pw-browsers 2>/dev/null   # Playwright installs live here
-npx remotion render ... --browser-executable=<path>
+pnpm exec remotion render ... --browser-executable=<path>
 ```
 If full Chrome errors with "Old Headless mode has been removed", use a
 `headless_shell` binary instead (Playwright ships one as
@@ -92,7 +113,7 @@ Extract frames at key moments and visually inspect each one. The portable
 method — works on machines with no system ffmpeg, renders the exact frame:
 ```bash
 for f in 15 45 90 150; do
-  npx remotion still build <CompId> out/check_$f.png --frame $f --overwrite
+  pnpm exec remotion still build <CompId> out/check_$f.png --frame $f --overwrite
 done
 ```
 If system ffmpeg IS available, extracting from the finished mp4 also verifies

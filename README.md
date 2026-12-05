@@ -70,6 +70,15 @@ variable `PYTHONUTF8=1` if it isn't set. Without it Python writes stdout as cp12
 and agents crash with `UnicodeEncodeError` when printing non-ASCII text. Isolated
 runs (`python -I`) ignore the variable, so pass `python -X utf8` there.
 
+A global install (both installers) also turns on pnpm's shared global store
+(`virtualStoreType: global`) when pnpm is installed, so every project's
+`node_modules` is a few KB of links into one store instead of its own copy. Install
+pnpm first (`npm install -g pnpm`) or re-run the installer afterwards. Remotion's
+~300 MB Chrome Headless Shell is not a package and pnpm cannot share it; the
+`remotion-motion-graphics` skill ships `assets/remotion.config.ts`, which keeps one
+copy per machine in `~/.cache/remotion/chrome-headless-shell/<version>/` and moves
+any per-project download there on the next run.
+
 ## Project template
 
 `agents/AGENTS.md` is the template installed into a new repository root. It
